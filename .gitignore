@@ -1,0 +1,16 @@
+node_modules/
+dist/
+prisma/*.db
+coverage/
+conf/config.ts
+
+.DS_Store
+
+prisma/migrations/dev/
+.idea
+src/schema.graphql
+.env
+db-migrate-config.json
+yarn.lock
+.vscode
+prisma/whatsApp

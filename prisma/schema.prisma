@@ -1,0 +1,1151 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model addresses {
+  id                                    String    @id @db.Uuid
+  tenant_id                             Int
+  addressable_id                        Int?
+  addressable_type                      String?   @db.VarChar(255)
+  address_line_1                        String?   @db.VarChar(255)
+  address_line_2                        String?   @db.VarChar(255)
+  address_line_3                        String?   @db.VarChar(255)
+  address_line_4                        String?   @db.VarChar(255)
+  locality                              String?   @db.VarChar(255)
+  province                              String?   @db.VarChar(255)
+  province_full                         String?   @db.VarChar(255)
+  postal_code                           String?   @db.VarChar(255)
+  country                               String?   @db.VarChar(255)
+  country_full                          String?   @db.VarChar(255)
+  created_at                            DateTime? @db.Timestamp(6)
+  updated_at                            DateTime? @db.Timestamp(6)
+  deleted_at                            DateTime? @db.Timestamp(6)
+  tenants_addresses_tenant_idTotenants  tenants   @relation("addresses_tenant_idTotenants", fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "addresses_tenant_id_foreign")
+  clients                               clients[]
+  clinics                               clinics[]
+  tenants_tenants_address_idToaddresses tenants[] @relation("tenants_address_idToaddresses")
+
+  @@index([addressable_id, addressable_type], map: "addresses_addressable_id_addressable_type_index")
+  @@index([tenant_id], map: "addresses_tenant_id_index")
+}
+
+model admin_users {
+  id                String    @id @db.Uuid
+  name              String    @db.VarChar(255)
+  app_notifications Boolean   @default(true)
+  app_errors        Boolean   @default(true)
+  app_billing       Boolean   @default(true)
+  email             String    @unique @db.VarChar(255)
+  slack_url         String?   @db.VarChar(255)
+  created_at        DateTime? @db.Timestamp(6)
+  updated_at        DateTime? @db.Timestamp(6)
+}
+
+model appointment_messages {
+  id             String    @id @db.Uuid
+  tenant_id      Int
+  appointment_id String    @db.Uuid
+  body           String?
+  created_at     DateTime? @db.Timestamp(6)
+  updated_at     DateTime? @db.Timestamp(6)
+  deleted_at     DateTime? @db.Timestamp(6)
+  tenants        tenants   @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "appointment_messages_tenant_id_foreign")
+
+  @@index([tenant_id], map: "appointment_messages_tenant_id_index")
+}
+
+model appointments {
+  id                        String         @id @db.Uuid
+  tenant_id                 Int
+  consultation_id           String?        @db.Uuid
+  starts_at                 DateTime?      @db.Timestamp(6)
+  ends_at                   DateTime?      @db.Timestamp(6)
+  has_sent_reminder         Boolean        @default(false)
+  has_sent_request_reminder Boolean        @default(false)
+  created_at                DateTime?      @db.Timestamp(6)
+  updated_at                DateTime?      @db.Timestamp(6)
+  canceled_at               DateTime?      @db.Timestamp(6)
+  deleted_at                DateTime?      @db.Timestamp(6)
+  professional_id           String?        @db.Uuid
+  request_expires_at        DateTime?      @db.Timestamp(6)
+  reserved_at               DateTime?      @db.Timestamp(6)
+  reserved_by               String?        @unique @db.Uuid
+  consultations             consultations? @relation(fields: [consultation_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "appointments_consultation_id_foreign")
+  tenants                   tenants        @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "appointments_tenant_id_foreign")
+
+  @@index([professional_id], map: "appointments_professional_id_index")
+  @@index([professional_id, starts_at, ends_at], map: "appointments_professional_id_starts_at_ends_at_index")
+  @@index([tenant_id], map: "appointments_tenant_id_index")
+  @@index([tenant_id, professional_id], map: "idx_schedules")
+}
+
+model blocks {
+  id          String        @id @db.Uuid
+  display     String        @db.VarChar(255)
+  name        String        @db.VarChar(255)
+  description String?
+  styles      Json          @db.Json
+  is_fixed    Boolean       @default(false)
+  created_at  DateTime?     @db.Timestamp(6)
+  updated_at  DateTime?     @db.Timestamp(6)
+  deleted_at  DateTime?     @db.Timestamp(6)
+  page_blocks page_blocks[]
+}
+
+model cache {
+  key        String @unique @db.VarChar(255)
+  value      String
+  expiration Int
+}
+
+model calls {
+  id                             String        @id @db.Uuid
+  tenant_id                      Int
+  consultation_id                String        @db.Uuid
+  sid                            String        @db.VarChar(255)
+  via                            String        @default("phone") @db.VarChar(255)
+  type                           String?       @db.VarChar(255)
+  duration                       Int?
+  price                          Float?
+  price_currency                 String?       @db.VarChar(255)
+  start_time                     DateTime?     @db.Timestamp(6)
+  end_time                       DateTime?     @db.Timestamp(6)
+  status                         String        @default("in-progress") @db.VarChar(255)
+  is_recorded                    Boolean       @default(false)
+  recording_status               String        @default("pending") @db.VarChar(255)
+  recording_processing_started   DateTime?     @db.Timestamp(6)
+  recording_processing_completed DateTime?     @db.Timestamp(6)
+  created_at                     DateTime?     @db.Timestamp(6)
+  updated_at                     DateTime?     @db.Timestamp(6)
+  deleted_at                     DateTime?     @db.Timestamp(6)
+  consultations                  consultations @relation(fields: [consultation_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "calls_consultation_id_foreign")
+  tenants                        tenants       @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "calls_tenant_id_foreign")
+
+  @@index([tenant_id], map: "calls_tenant_id_index")
+}
+
+model charges {
+  id                     String        @id @db.Uuid
+  tenant_id              Int
+  consultation_id        String        @unique(map: "charges_consultation_id_unique") @db.Uuid
+  coupon_id              String?       @db.Uuid
+  amount                 Int
+  tax_percent            Int
+  tax_amount             Int
+  tax_calculation_result String?
+  discount_amount        Int           @default(0)
+  total                  Int
+  stripe_charge_id       String?       @db.VarChar(255)
+  is_refunded            Boolean       @default(false)
+  created_at             DateTime?     @db.Timestamp(6)
+  updated_at             DateTime?     @db.Timestamp(6)
+  deleted_at             DateTime?     @db.Timestamp(6)
+  consultations          consultations @relation(fields: [consultation_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "charges_consultation_id_foreign")
+  coupons                coupons?      @relation(fields: [coupon_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "charges_coupon_id_foreign")
+  tenants                tenants       @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "charges_tenant_id_foreign")
+  transfers              transfers[]
+
+  @@index([tenant_id], map: "charges_tenant_id_index")
+}
+
+model client_form_data {
+  id                 String               @id @db.Uuid
+  tenant_id          Int
+  form_id            String               @db.Uuid
+  client_id          String               @db.Uuid
+  data               Json?                @db.Json
+  payload            Json                 @db.Json
+  created_at         DateTime?            @db.Timestamp(6)
+  updated_at         DateTime?            @db.Timestamp(6)
+  deleted_at         DateTime?            @db.Timestamp(6)
+  clients            clients              @relation(fields: [client_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "client_form_datas_client_id_foreign")
+  forms              forms                @relation(fields: [form_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "client_form_datas_form_id_foreign")
+  tenants            tenants              @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "client_form_datas_tenant_id_foreign")
+  consultation_forms consultation_forms[]
+
+  @@index([tenant_id], map: "client_form_datas_tenant_id_index")
+}
+
+model clients {
+  id                        String             @id @db.Uuid
+  tenant_id                 Int
+  user_id                   String             @db.Uuid
+  address_id                String?            @db.Uuid
+  name                      String?            @db.VarChar(255)
+  first_name                String?            @default("") @db.VarChar(255)
+  last_name                 String?            @db.VarChar(255)
+  id_number                 String?            @unique(map: "clients_id_number_unique") @db.VarChar(255)
+  room                      String?            @db.VarChar(255)
+  phone_number_country_code String?            @db.Char(4)
+  phone_number              String?            @db.VarChar(255)
+  created_at                DateTime?          @db.Timestamp(6)
+  updated_at                DateTime?          @db.Timestamp(6)
+  deleted_at                DateTime?          @db.Timestamp(6)
+  stripe_id                 String?            @db.VarChar(255)
+  card_brand                String?            @db.VarChar(255)
+  card_last_four            String?            @db.VarChar(255)
+  trial_ends_at             DateTime?          @db.Timestamp(6)
+  email                     String?            @db.VarChar(50)
+  timezone                  String?            @db.VarChar(100)
+  client_form_data          client_form_data[]
+  addresses                 addresses?         @relation(fields: [address_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "clients_address_id_foreign")
+  phone_formats             phone_formats?     @relation(fields: [phone_number_country_code], references: [country_code], onDelete: NoAction, onUpdate: NoAction, map: "clients_phone_number_country_code_foreign")
+  tenants                   tenants            @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "clients_tenant_id_foreign")
+  consultations             consultations[]
+  coupon_uses               coupon_uses[]
+  media                     media[]
+  pets                      pets[]
+
+  @@index([tenant_id], map: "clients_tenant_id_index")
+}
+
+model clinics {
+  id                        String          @id @db.Uuid
+  tenant_id                 Int
+  address_id                String?         @db.Uuid
+  name                      String          @db.VarChar(255)
+  email                     String?         @db.VarChar(255)
+  phone_number_country_code String?         @db.Char(4)
+  phone_number              String?         @db.VarChar(255)
+  is_featured               Boolean         @default(false)
+  is_taxable                Boolean         @default(false)
+  stripe_account_id         String?         @db.VarChar(255)
+  stripe_account_status     String?         @db.VarChar(255)
+  platform_fee_percent      Int             @default(0)
+  created_at                DateTime?       @db.Timestamp(6)
+  updated_at                DateTime?       @db.Timestamp(6)
+  deleted_at                DateTime?       @db.Timestamp(6)
+  addresses                 addresses?      @relation(fields: [address_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "clinics_address_id_foreign")
+  phone_formats             phone_formats?  @relation(fields: [phone_number_country_code], references: [country_code], onDelete: NoAction, onUpdate: NoAction, map: "clinics_phone_number_country_code_foreign")
+  tenants                   tenants         @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "clinics_tenant_id_foreign")
+  professionals             professionals[]
+
+  @@index([tenant_id], map: "clinics_tenant_id_index")
+}
+
+model consultation_forms {
+  id                  String           @id @db.Uuid
+  tenant_id           Int
+  client_form_data_id String           @db.Uuid
+  consultation_id     String           @db.Uuid
+  created_at          DateTime?        @db.Timestamp(6)
+  updated_at          DateTime?        @db.Timestamp(6)
+  deleted_at          DateTime?        @db.Timestamp(6)
+  client_form_data    client_form_data @relation(fields: [client_form_data_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "consultation_forms_client_form_data_id_foreign")
+  consultations       consultations    @relation(fields: [consultation_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "consultation_forms_consultation_id_foreign")
+  tenants             tenants          @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "consultation_forms_tenant_id_foreign")
+
+  @@index([tenant_id], map: "consultation_forms_tenant_id_index")
+}
+
+model consultation_notes {
+  id              String        @id @db.Uuid
+  tenant_id       Int
+  consultation_id String        @db.Uuid
+  body            String?
+  is_internal     Boolean       @default(false)
+  created_at      DateTime?     @db.Timestamptz(6)
+  updated_at      DateTime?     @db.Timestamptz(6)
+  deleted_at      DateTime?     @db.Timestamptz(6)
+  consultations   consultations @relation(fields: [consultation_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "consultation_notes_consultation_id_foreign")
+  tenants         tenants       @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "consultation_notes_tenant_id_foreign")
+
+  @@index([tenant_id], map: "consultation_notes_tenant_id_index")
+}
+
+model consultations {
+  id                   String                 @id @db.Uuid
+  tenant_id            Int
+  client_id            String                 @db.Uuid
+  professional_id      String?                @db.Uuid
+  service_type_id      String                 @db.VarChar(255)
+  created_by           String?                @db.Uuid
+  pet_id               String?                @db.Uuid
+  fields               Json?                  @db.Json
+  is_closed            Boolean                @default(false)
+  do_not_charge        Boolean?               @default(false)
+  created_at           DateTime?              @db.Timestamp(6)
+  updated_at           DateTime?              @db.Timestamp(6)
+  confirmed_at         DateTime?              @db.Timestamp(6)
+  deleted_at           DateTime?              @db.Timestamp(6)
+  appointments         appointments[]
+  calls                calls[]
+  charges              charges?
+  consultation_forms   consultation_forms[]
+  consultation_notes   consultation_notes[]
+  clients              clients                @relation(fields: [client_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "consultations_client_id_foreign")
+  users                users?                 @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "consultations_created_by_foreign")
+  pets                 pets?                  @relation(fields: [pet_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "consultations_pet_id_foreign")
+  professionals        professionals?         @relation(fields: [professional_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "consultations_professional_id_foreign")
+  services             services               @relation(fields: [service_type_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "consultations_service_type_id_foreign")
+  tenants              tenants                @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "consultations_tenant_id_foreign")
+  coupon_uses          coupon_uses[]
+  recommended_products recommended_products[]
+  threads              threads[]
+
+  @@index([tenant_id], map: "consultations_tenant_id_index")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model countries {
+  id         Int       @id @default(autoincrement())
+  name       String    @db.VarChar(100)
+  iso3       String?   @db.Char(3)
+  iso2       String?   @db.Char(2)
+  phonecode  String?   @db.VarChar(255)
+  capital    String?   @db.VarChar(255)
+  currency   String?   @db.VarChar(255)
+  native     String?   @db.VarChar(255)
+  region     String?   @db.VarChar(255)
+  subregion  String?   @db.VarChar(255)
+  timezones  String?
+  latitude   Decimal?  @db.Decimal(10, 8)
+  longitude  Decimal?  @db.Decimal(11, 8)
+  emoji      String?   @db.VarChar(191)
+  emojiu     String?   @db.VarChar(191)
+  created_at DateTime? @db.Timestamp(6)
+  updated_at DateTime  @default(now()) @db.Timestamp(6)
+  flag       Boolean   @default(true)
+  wikiDataId String?   @db.VarChar(255)
+  states     states[]
+}
+
+model coupon_uses {
+  id              String         @id @db.Uuid
+  tenant_id       Int
+  client_id       String         @db.Uuid
+  consultation_id String?        @db.Uuid
+  coupon_id       String         @db.Uuid
+  created_at      DateTime?      @db.Timestamptz(6)
+  updated_at      DateTime?      @db.Timestamptz(6)
+  deleted_at      DateTime?      @db.Timestamptz(6)
+  clients         clients        @relation(fields: [client_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "coupon_uses_client_id_foreign")
+  consultations   consultations? @relation(fields: [consultation_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "coupon_uses_consultation_id_foreign")
+  coupons         coupons        @relation(fields: [coupon_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "coupon_uses_coupon_id_foreign")
+  tenants         tenants        @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "coupon_uses_tenant_id_foreign")
+
+  @@index([tenant_id], map: "coupon_uses_tenant_id_index")
+}
+
+model coupons {
+  id                        String        @id @db.Uuid
+  tenant_id                 Int
+  name                      String        @db.VarChar(255)
+  code                      String        @db.VarChar(255)
+  uses                      String?       @db.VarChar(255)
+  is_featured               Boolean       @default(false)
+  is_enabled                Boolean       @default(false)
+  has_unlimited_client_uses Boolean       @default(false)
+  amount_off                Int?
+  percent_off               Int?
+  starts_at                 DateTime?     @db.Timestamp(6)
+  expires_at                DateTime?     @db.Timestamp(6)
+  created_at                DateTime?     @db.Timestamp(6)
+  updated_at                DateTime?     @db.Timestamp(6)
+  deleted_at                DateTime?     @db.Timestamp(6)
+  charges                   charges[]
+  coupon_uses               coupon_uses[]
+  tenants                   tenants       @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "coupons_tenant_id_foreign")
+
+  @@index([tenant_id], map: "coupons_tenant_id_index")
+}
+
+model dates {
+  datetime DateTime @unique @db.Timestamp(6)
+  date     DateTime @db.Date
+  time     DateTime @db.Time(6)
+  dayname  String   @db.VarChar(255)
+
+  @@index([date], map: "dates_date_index")
+  @@index([dayname], map: "dates_dayname_index")
+  @@index([time], map: "dates_time_index")
+}
+
+model failed_jobs {
+  id         BigInt   @id @default(autoincrement())
+  connection String
+  queue      String
+  payload    String
+  exception  String
+  failed_at  DateTime @default(now()) @db.Timestamp(6)
+}
+
+model fields {
+  id          BigInt    @id @default(autoincrement())
+  uuid        String    @unique @db.Char(36)
+  tenant_id   Int
+  service_id  String    @db.Char(36)
+  question    String
+  type        String    @db.VarChar(255)
+  is_enabled  Boolean   @default(true)
+  is_required Boolean   @default(false)
+  position    Int
+  options     Json?     @db.Json
+  has_other   Boolean
+  created_at  DateTime? @db.Timestamp(6)
+  updated_at  DateTime? @db.Timestamp(6)
+  deleted_at  DateTime? @db.Timestamp(6)
+  services    services  @relation(fields: [service_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fields_service_id_foreign")
+  tenants     tenants   @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fields_tenant_id_foreign")
+
+  @@index([tenant_id], map: "fields_tenant_id_index")
+}
+
+model financial_reports {
+  id          String    @id @db.Uuid
+  tenant_id   Int
+  created_by  String?   @db.Uuid
+  report_type String    @db.VarChar(255)
+  status      String    @db.VarChar(255)
+  starts_at   DateTime? @db.Timestamp(6)
+  ends_at     DateTime? @db.Timestamp(6)
+  provider_id String    @db.VarChar(255)
+  created_at  DateTime? @db.Timestamp(6)
+  updated_at  DateTime? @db.Timestamp(6)
+  deleted_at  DateTime? @db.Timestamp(6)
+  users       users?    @relation(fields: [created_by], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "financial_reports_created_by_foreign")
+  tenants     tenants   @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "financial_reports_tenant_id_foreign")
+
+  @@index([tenant_id], map: "financial_reports_tenant_id_index")
+}
+
+model forms {
+  id               String             @id @db.Uuid
+  tenant_id        Int
+  name             String             @db.VarChar(255)
+  label            String             @db.VarChar(255)
+  schema           Json               @db.Json
+  is_enabled       Boolean            @default(false)
+  created_at       DateTime?          @db.Timestamp(6)
+  updated_at       DateTime?          @db.Timestamp(6)
+  deleted_at       DateTime?          @db.Timestamp(6)
+  client_form_data client_form_data[]
+  tenants          tenants            @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "forms_tenant_id_foreign")
+
+  @@index([tenant_id], map: "forms_tenant_id_index")
+}
+
+model integrations {
+  id                       String                @id @db.Uuid
+  tenant_id                Int
+  integrations_provider_id String                @db.Uuid
+  username                 String                @db.VarChar(255)
+  password                 String                @db.VarChar(255)
+  mvs_clinic_id            Int?
+  mvs_api_key              String?               @db.VarChar(255)
+  is_connected             Boolean               @default(false)
+  created_at               DateTime?             @db.Timestamp(6)
+  updated_at               DateTime?             @db.Timestamp(6)
+  expires_at               DateTime?             @db.Timestamp(6)
+  url                      String?               @db.VarChar(255)
+  integrations_provider    integrations_provider @relation(fields: [integrations_provider_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "integrations_integrations_provider_id_foreign")
+  tenants                  tenants               @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "integrations_tenant_id_foreign")
+
+  @@unique([tenant_id, integrations_provider_id], map: "integrations_tenant_id_integrations_provider_id_unique")
+  @@index([integrations_provider_id], map: "integrations_integrations_provider_id_index")
+  @@index([tenant_id], map: "integrations_tenant_id_index")
+}
+
+model integrations_provider {
+  id           String         @id @db.Uuid
+  key          String         @db.VarChar(20)
+  name         String         @db.VarChar(255)
+  description  String?        @db.VarChar(255)
+  enabled      Boolean        @default(false)
+  created_at   DateTime?      @db.Timestamp(6)
+  updated_at   DateTime?      @db.Timestamp(6)
+  integrations integrations[]
+}
+
+model jobs {
+  id           BigInt @id @default(autoincrement())
+  queue        String @db.VarChar(255)
+  payload      String
+  attempts     Int    @db.SmallInt
+  reserved_at  Int?
+  available_at Int
+  created_at   Int
+
+  @@index([queue], map: "jobs_queue_index")
+}
+
+model landing_templates {
+  id               Int       @id @default(autoincrement())
+  name             String    @db.VarChar(255)
+  description      String?   @db.VarChar(255)
+  thumbnail_url    String?   @db.VarChar(255)
+  preview_link     String?   @db.VarChar(255)
+  config_file_path String    @db.VarChar(255)
+  deleted_at       DateTime? @db.Timestamp(6)
+  created_at       DateTime? @db.Timestamp(6)
+  updated_at       DateTime? @db.Timestamp(6)
+}
+
+model live_local_invoices {
+  id              Int       @id @default(autoincrement())
+  tenant_id       Int?
+  provider_id     String    @db.VarChar(255)
+  total           Decimal?  @db.Decimal(8, 2)
+  tax             Decimal?  @db.Decimal(8, 2)
+  card_country    String?   @db.VarChar(255)
+  billing_state   String?   @db.VarChar(255)
+  billing_zip     String?   @db.VarChar(255)
+  billing_country String?   @db.VarChar(255)
+  vat_id          String?   @db.VarChar(50)
+  created_at      DateTime? @db.Timestamp(6)
+  updated_at      DateTime? @db.Timestamp(6)
+
+  @@index([created_at], map: "live_local_invoices_created_at_index")
+  @@index([tenant_id], map: "live_local_invoices_tenant_id_index")
+}
+
+model live_plans {
+  id          Int       @id @default(autoincrement())
+  cost        Int
+  tiers       Json?     @db.Json
+  tiers_mode  String?   @db.VarChar(255)
+  interval    String    @db.VarChar(255)
+  currency    String    @default("cad") @db.VarChar(4)
+  description String    @db.VarChar(255)
+  type        String    @db.VarChar(255)
+  name        String    @db.VarChar(255)
+  features    Json?     @db.Json
+  is_active   Boolean   @default(true)
+  attributes  Json?     @db.Json
+  archived_at DateTime? @db.Timestamp(6)
+  deleted_at  DateTime? @db.Timestamp(6)
+  created_at  DateTime? @db.Timestamp(6)
+  updated_at  DateTime? @db.Timestamp(6)
+}
+
+model live_products {
+  id                    BigInt    @id @default(autoincrement())
+  name                  String    @db.VarChar(255)
+  service               String    @db.VarChar(255)
+  address_line_1        String    @db.VarChar(255)
+  address_line_2        String?   @db.VarChar(255)
+  province              String    @db.VarChar(255)
+  city                  String    @db.VarChar(255)
+  country               String    @db.VarChar(255)
+  postal_code           String    @db.VarChar(255)
+  support_phone_number  String?   @db.VarChar(255)
+  support_email_address String?   @db.VarChar(255)
+  billing_phone_number  String?   @db.VarChar(255)
+  billing_email_address String?   @db.VarChar(255)
+  clinic_help_link      String?   @db.VarChar(255)
+  clinic_support_link   String?   @db.VarChar(255)
+  client_help_link      String?   @db.VarChar(255)
+  client_support_link   String?   @db.VarChar(255)
+  payout_descriptor     String    @db.VarChar(255)
+  hosting_domain        String    @db.VarChar(255)
+  created_at            DateTime? @db.Timestamp(6)
+  updated_at            DateTime? @db.Timestamp(6)
+  deleted_at            DateTime? @db.Timestamp(6)
+  tenants               tenants[]
+}
+
+model live_subscription_items {
+  id              BigInt    @id @default(autoincrement())
+  subscription_id BigInt
+  stripe_id       String    @db.VarChar(255)
+  stripe_plan     String    @db.VarChar(255)
+  quantity        Int
+  created_at      DateTime? @db.Timestamp(6)
+  updated_at      DateTime? @db.Timestamp(6)
+
+  @@unique([subscription_id, stripe_plan], map: "live_subscription_items_subscription_id_stripe_plan_unique")
+  @@index([stripe_id], map: "live_subscription_items_stripe_id_index")
+}
+
+model live_subscriptions {
+  id            Int       @id @default(autoincrement())
+  tenant_id     Int
+  name          String    @db.VarChar(255)
+  stripe_id     String    @db.VarChar(255)
+  stripe_plan   String?   @db.VarChar(255)
+  quantity      Int?
+  stripe_status String?   @db.VarChar(255)
+  trial_ends_at DateTime? @db.Timestamp(6)
+  ends_at       DateTime? @db.Timestamp(6)
+  created_at    DateTime? @db.Timestamp(6)
+  updated_at    DateTime? @db.Timestamp(6)
+  tenants       tenants   @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "live_subscriptions_tenant_id_foreign")
+
+  @@index([tenant_id], map: "live_subscriptions_tenant_id_index")
+}
+
+model media {
+  id            String    @id @db.Char(36)
+  tenant_id     Int
+  is_public     Boolean   @default(false)
+  filename      String?   @db.VarChar(255)
+  mime          String    @db.VarChar(255)
+  size          BigInt
+  path          String    @db.VarChar(255)
+  new_path      String    @db.VarChar(255)
+  tag           String?   @db.VarChar(255)
+  client_id     String?   @db.Uuid
+  service_id    String?   @db.Char(36)
+  user_id       String    @db.Char(36)
+  mediable_id   String    @db.Char(36)
+  mediable_type String    @db.VarChar(255)
+  created_at    DateTime? @db.Timestamp(6)
+  updated_at    DateTime? @db.Timestamp(6)
+  deleted_at    DateTime? @db.Timestamp(6)
+  clients       clients?  @relation(fields: [client_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "media_client_id_foreign")
+  services      services? @relation(fields: [service_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "media_service_id_foreign")
+  tenants       tenants   @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "media_tenant_id_foreign")
+
+  @@index([tenant_id], map: "media_tenant_id_index")
+}
+
+model messages {
+  id         String    @id @db.Uuid
+  tenant_id  Int
+  thread_id  String    @db.Uuid
+  body       String
+  written_by String    @db.Uuid
+  is_read    Boolean   @default(false)
+  created_at DateTime? @db.Timestamptz(6)
+  updated_at DateTime? @db.Timestamptz(6)
+  deleted_at DateTime? @db.Timestamptz(6)
+  tenants    tenants   @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "messages_tenant_id_foreign")
+  threads    threads   @relation(fields: [thread_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "messages_thread_id_foreign")
+  users      users     @relation(fields: [written_by], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "messages_written_by_foreign")
+
+  @@index([tenant_id], map: "messages_tenant_id_index")
+}
+
+model migrations {
+  id        Int    @id @default(autoincrement())
+  migration String @db.VarChar(255)
+  batch     Int
+}
+
+model notifications {
+  id              String    @id @db.Uuid
+  type            String    @db.VarChar(255)
+  notifiable_type String    @db.VarChar(255)
+  notifiable_id   String    @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  data            String
+  read_at         DateTime? @db.Timestamp(6)
+  created_at      DateTime? @db.Timestamp(6)
+  updated_at      DateTime? @db.Timestamp(6)
+
+  @@index([notifiable_type, notifiable_id], map: "notifications_notifiable_type_notifiable_id_index")
+}
+
+model page_blocks {
+  id           String    @id @db.Uuid
+  tenant_id    Int
+  block_id     String    @db.Uuid
+  style        String    @db.VarChar(255)
+  is_enabled   Boolean   @default(true)
+  is_removable Boolean   @default(true)
+  ordinal      Int?
+  data         Json?     @db.Json
+  content      Json?     @db.Json
+  created_at   DateTime? @db.Timestamp(6)
+  updated_at   DateTime? @db.Timestamp(6)
+  deleted_at   DateTime? @db.Timestamp(6)
+  blocks       blocks    @relation(fields: [block_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "page_blocks_block_id_foreign")
+  tenants      tenants   @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "page_blocks_tenant_id_foreign")
+
+  @@index([tenant_id], map: "page_blocks_tenant_id_index")
+}
+
+/// The underlying table does not contain a valid unique identifier and can therefore currently not be handled by Prisma Client.
+model password_resets {
+  email      String    @db.VarChar(255)
+  token      String    @db.VarChar(255)
+  created_at DateTime? @db.Timestamp(6)
+
+  @@index([email], map: "password_resets_email_index")
+  @@ignore
+}
+
+model permissions {
+  id                   BigInt                 @id @default(autoincrement())
+  name                 String                 @db.VarChar(255)
+  guard_name           String                 @db.VarChar(255)
+  created_at           DateTime?              @db.Timestamp(6)
+  updated_at           DateTime?              @db.Timestamp(6)
+  role_has_permissions role_has_permissions[]
+  user_has_permissions user_has_permissions[]
+}
+
+model pets {
+  id                 String          @id @db.Uuid
+  tenant_id          Int
+  client_id          String          @db.Uuid
+  name               String          @db.VarChar(255)
+  birthdate          DateTime?       @db.Date
+  sex                String          @db.VarChar(50)
+  species_id         String?         @db.Uuid
+  breed              String?         @db.VarChar(255)
+  medical_history    String?
+  current_medication String?
+  created_at         DateTime?       @db.Timestamp(6)
+  updated_at         DateTime?       @db.Timestamp(6)
+  deleted_at         DateTime?       @db.Timestamp(6)
+  consultations      consultations[]
+  clients            clients         @relation(fields: [client_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "pets_client_id_foreign")
+  species            species?        @relation(fields: [species_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "pets_species_id_foreign")
+
+  @@index([tenant_id], map: "pets_tenant_id_index")
+}
+
+model phone_formats {
+  id              BigInt          @id @default(autoincrement())
+  display         String          @db.VarChar(255)
+  country         String          @db.VarChar(255)
+  country_code    String          @unique(map: "phone_formats_country_code_unique") @db.Char(4)
+  currency_symbol String          @default("$") @db.Char(1)
+  currency        String          @default("usd") @db.Char(5)
+  value           String          @db.VarChar(255)
+  mask            String          @db.VarChar(255)
+  created_at      DateTime?       @db.Timestamp(6)
+  updated_at      DateTime?       @db.Timestamp(6)
+  clients         clients[]
+  clinics         clinics[]
+  professionals   professionals[]
+
+  @@index([country_code], map: "phone_formats_country_code_index")
+}
+
+model professional_billing_whitelist_temp {
+  email String @id @db.VarChar(255)
+}
+
+model professional_service {
+  id              BigInt        @id @default(autoincrement())
+  professional_id String        @db.Uuid
+  service_id      String        @db.VarChar(255)
+  created_at      DateTime?     @db.Timestamptz(6)
+  updated_at      DateTime?     @db.Timestamptz(6)
+  deleted_at      DateTime?     @db.Timestamptz(6)
+  professionals   professionals @relation(fields: [professional_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "professional_service_professional_id_foreign")
+  services        services      @relation(fields: [service_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "professional_service_service_id_foreign")
+}
+
+model professionals {
+  id                          String                 @id @db.Uuid
+  tenant_id                   Int
+  user_id                     String?                @db.Uuid
+  clinic_id                   String?                @db.Uuid
+  pims_id                     Int?
+  employee_license_number     String?                @db.VarChar(255)
+  name                        String?                @db.VarChar(255)
+  first_name                  String?                @default("") @db.VarChar(255)
+  last_name                   String?                @db.VarChar(255)
+  email                       String?                @db.VarChar(255)
+  position                    String?                @db.VarChar(255)
+  biography                   String?
+  phone_number_country_code   String?                @db.Char(4)
+  phone_number                String?                @db.VarChar(255)
+  bridge_phone_number         String?                @db.VarChar(255)
+  invite_token                String?                @db.VarChar(255)
+  has_admin_notifications     Boolean                @default(false)
+  invited_at                  DateTime?              @db.Timestamp(6)
+  accepted_at                 DateTime?              @db.Timestamp(6)
+  created_at                  DateTime?              @db.Timestamp(6)
+  updated_at                  DateTime?              @db.Timestamp(6)
+  deleted_at                  DateTime?              @db.Timestamp(6)
+  stripe_account_id           String?                @db.VarChar(255)
+  stripe_account_status       String?                @db.VarChar(255)
+  google_calendar_credentials Json?                  @db.Json
+  google_calendar_enabled     Boolean                @default(false)
+  is_featured                 Boolean                @default(false)
+  consultations               consultations[]
+  professional_service        professional_service[]
+  clinics                     clinics?               @relation(fields: [clinic_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "professionals_clinic_id_foreign")
+  phone_formats               phone_formats?         @relation(fields: [phone_number_country_code], references: [country_code], onDelete: NoAction, onUpdate: NoAction, map: "professionals_phone_number_country_code_foreign")
+  tenants                     tenants                @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "professionals_tenant_id_foreign")
+  users                       users?                 @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "professionals_user_id_foreign")
+
+  @@index([tenant_id], map: "professionals_tenant_id_index")
+}
+
+model recommended_products {
+  id                     String        @id @db.Uuid
+  created_at             DateTime?     @db.Timestamptz(6)
+  updated_at             DateTime?     @db.Timestamptz(6)
+  professional_id        String        @db.Uuid
+  tenant_id              Int
+  client_id              String        @db.Uuid
+  consultation_id        String        @db.Uuid
+  product_id             Int
+  name                   String        @db.VarChar(255)
+  amount                 Decimal       @default(0.000) @db.Decimal(15, 3)
+  description            String?
+  image                  String?       @db.VarChar(255)
+  num_products_in_family Int           @default(1)
+  product_url            String?       @db.VarChar(255)
+  consultations          consultations @relation(fields: [consultation_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "recommended_products_consultation_id_foreign")
+
+  @@index([client_id], map: "recommended_products_client_id_index")
+  @@index([professional_id], map: "recommended_products_professional_id_index")
+  @@index([tenant_id], map: "recommended_products_tenant_id_index")
+}
+
+model role_has_permissions {
+  permission_id BigInt
+  role_id       BigInt
+  permissions   permissions @relation(fields: [permission_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "role_has_permissions_permission_id_foreign")
+  roles         roles       @relation(fields: [role_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "role_has_permissions_role_id_foreign")
+
+  @@id([permission_id, role_id])
+}
+
+model roles {
+  id                   BigInt                 @id @default(autoincrement())
+  tenant_id            Int?
+  name                 String                 @db.VarChar(255)
+  guard_name           String                 @db.VarChar(255)
+  created_at           DateTime?              @db.Timestamp(6)
+  updated_at           DateTime?              @db.Timestamp(6)
+  role_has_permissions role_has_permissions[]
+  tenants              tenants?               @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "roles_tenant_id_foreign")
+  user_has_roles       user_has_roles[]
+
+  @@index([tenant_id], map: "roles_tenant_id_index")
+}
+
+model schedules {
+  professional_id String?   @db.Uuid
+  tenant_id       Int?
+  provider_id     Int?
+  type            String    @db.VarChar(255)
+  weekday         String?   @db.VarChar(255)
+  date            DateTime? @db.Date
+  from            DateTime? @db.Time(6)
+  to              DateTime? @db.Time(6)
+  is_available    Boolean   @default(true)
+  created_at      DateTime? @db.Timestamp(6)
+  updated_at      DateTime? @db.Timestamp(6)
+  id              BigInt    @id(map: "schedules_pk")
+
+  @@index([professional_id], map: "schedules_professional_id_index")
+  @@index([tenant_id], map: "schedules_tenant_id_index")
+  @@index([type, date], map: "schedules_type_date_index")
+  @@index([type, weekday], map: "schedules_type_weekday_index")
+  @@map("schedules")
+}
+
+model service_categories {
+  id          String     @id @db.Char(36)
+  tenant_id   Int
+  name        String     @db.VarChar(255)
+  description String     @db.VarChar(255)
+  ordinal     Int?
+  created_at  DateTime?  @db.Timestamp(6)
+  updated_at  DateTime?  @db.Timestamp(6)
+  deleted_at  DateTime?  @db.Timestamp(6)
+  tenants     tenants    @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "service_categories_tenant_id_foreign")
+  services    services[]
+
+  @@index([tenant_id], map: "service_categories_tenant_id_index")
+}
+
+model services {
+  id                             String                 @id @db.VarChar(255)
+  tenant_id                      Int
+  service_category_id            String?                @db.Char(36)
+  name                           String                 @db.VarChar(255)
+  via                            String                 @default("NA") @db.VarChar(255)
+  description                    String
+  features                       Json?                  @db.Json
+  amount                         Int                    @default(0)
+  tax_percent                    Decimal                @default(0.000) @db.Decimal(5, 3)
+  uses_tax_rate_integration      Boolean                @default(false)
+  unit                           Int
+  unit_buffer_after              Int                    @default(0)
+  unit_buffer_before             Int                    @default(0)
+  metric                         String                 @db.VarChar(255)
+  is_by_appointment              Boolean
+  is_recorded                    Boolean                @default(false)
+  is_address_required            Boolean                @default(false)
+  is_phone_required              Boolean                @default(true)
+  is_message_required            Boolean                @default(false)
+  is_billable                    Boolean                @default(false)
+  is_enabled                     Boolean                @default(true)
+  is_featured                    Boolean                @default(true)
+  has_all_professionals          Boolean                @default(true)
+  is_public                      Boolean                @default(true)
+  is_client_cancelable           Boolean                @default(false)
+  can_client_download_recordings Boolean                @default(false)
+  is_on_demand                   Boolean                @default(false)
+  on_demand_request_expiry_limit Int?
+  request_option_1               Int?
+  request_option_2               Int?
+  request_option_3               Int?
+  request_option_4               Int?
+  ordinal                        Int?
+  created_at                     DateTime?              @db.Timestamp(6)
+  updated_at                     DateTime?              @db.Timestamp(6)
+  deleted_at                     DateTime?              @db.Timestamp(6)
+  archived_at                    DateTime?              @db.Timestamp(6)
+  consultations                  consultations[]
+  fields                         fields[]
+  media                          media[]
+  professional_service           professional_service[]
+  service_categories             service_categories?    @relation(fields: [service_category_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "services_service_category_id_foreign")
+  tenants                        tenants                @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "services_tenant_id_foreign")
+
+  @@index([tenant_id], map: "services_tenant_id_index")
+}
+
+model sessions {
+  id            String  @unique(map: "sessions_id_unique") @db.VarChar(255)
+  user_id       String? @db.Uuid
+  ip_address    String? @db.VarChar(45)
+  user_agent    String?
+  payload       String
+  last_activity Int
+}
+
+model species {
+  id             String           @id @db.Uuid
+  name           String           @db.VarChar(255)
+  breeds         Json?            @db.Json
+  breed_name     String?          @db.VarChar(255)
+  created_at     DateTime?        @db.Timestamp(6)
+  updated_at     DateTime?        @db.Timestamp(6)
+  deleted_at     DateTime?        @db.Timestamp(6)
+  pets           pets[]
+  tenant_species tenant_species[]
+
+  @@index([breed_name], map: "breed_name_index")
+  @@index([name], map: "species_name_index")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model states {
+  id           Int       @id @default(autoincrement())
+  name         String    @db.VarChar(255)
+  country_id   Int
+  country_code String    @db.Char(2)
+  fips_code    String?   @db.VarChar(255)
+  iso2         String?   @db.VarChar(255)
+  latitude     Decimal?  @db.Decimal(10, 8)
+  longitude    Decimal?  @db.Decimal(11, 8)
+  created_at   DateTime? @db.Timestamp(6)
+  updated_at   DateTime  @default(now()) @db.Timestamp(6)
+  flag         Boolean   @default(true)
+  wikiDataId   String?   @db.VarChar(255)
+  countries    countries @relation(fields: [country_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "country_region_final")
+
+  @@index([country_id], map: "country_region")
+}
+
+model subscriptions {
+  id            Int       @id @default(autoincrement())
+  user_id       Int
+  tenant_id     Int
+  name          String    @db.VarChar(255)
+  stripe_id     String    @db.VarChar(255)
+  stripe_plan   String    @db.VarChar(255)
+  quantity      Int
+  trial_ends_at DateTime? @db.Timestamp(6)
+  ends_at       DateTime? @db.Timestamp(6)
+  created_at    DateTime? @db.Timestamp(6)
+  updated_at    DateTime? @db.Timestamp(6)
+  tenants       tenants   @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "subscriptions_tenant_id_foreign")
+
+  @@index([tenant_id], map: "subscriptions_tenant_id_index")
+}
+
+model tenant_species {
+  id          Int       @id @default(autoincrement())
+  tenant_id   Int
+  species_id  String    @db.Uuid
+  is_treating Boolean   @default(false)
+  created_at  DateTime? @db.Timestamp(6)
+  updated_at  DateTime? @db.Timestamp(6)
+  deleted_at  DateTime? @db.Timestamp(6)
+  species     species   @relation(fields: [species_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "tenant_species_species_id_foreign")
+  tenants     tenants   @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "tenant_species_tenant_id_foreign")
+
+  @@index([is_treating], map: "tenant_species_is_treating_index")
+  @@index([species_id], map: "tenant_species_species_id_index")
+  @@index([tenant_id], map: "tenant_species_tenant_id_index")
+}
+
+model tenants {
+  id                                      Int                    @id @default(autoincrement())
+  name                                    String?                @db.VarChar(255)
+  domain                                  String                 @unique(map: "tenants_domain_unique") @db.VarChar(255)
+  country                                 String?                @db.VarChar(255)
+  locale                                  String                 @default("en-ca") @db.VarChar(255)
+  default_timezone                        String?                @default("America/Toronto") @db.VarChar(255)
+  default_timezone_enabled                Boolean                @default(false)
+  address_id                              String?                @db.Uuid
+  product_id                              BigInt                 @default(1)
+  tax_percentage                          Decimal                @default(0.00) @db.Decimal(8, 2)
+  homepage_url                            String?                @db.VarChar(255)
+  bridge_phone_number                     String?                @db.VarChar(255)
+  require_credit_card                     Boolean                @default(true)
+  has_appointment_by_request              Boolean                @default(false)
+  additional_headers                      String?
+  mail_from_address                       String?                @db.VarChar(255)
+  mail_from_name                          String?                @db.VarChar(255)
+  storage_prefix                          String?                @unique(map: "tenants_storage_prefix_unique") @db.VarChar(255)
+  can_register_clients                    Boolean                @default(false)
+  has_recaptcha                           Boolean                @default(false)
+  is_in_maitenance_mode                   Boolean                @default(false)
+  can_login_clients                       Boolean                @default(false)
+  features                                Int                    @default(0)
+  twilio_account_id                       String?                @db.VarChar(255)
+  stripe_account_id                       String?                @db.VarChar(255)
+  stripe_id                               String?                @db.VarChar(255)
+  card_brand                              String?                @db.VarChar(255)
+  card_last_four                          String?                @db.VarChar(255)
+  trial_ends_at                           DateTime?              @db.Timestamp(6)
+  stripe_plan_id                          String?                @db.VarChar(255)
+  stripe_tax_package_ids                  String?                @db.VarChar(255)
+  stripe_account_status                   String?                @db.VarChar(255)
+  platform_fee_percent                    Decimal                @default(0.00) @db.Decimal(4, 2)
+  myvetstore_api_key                      String?                @db.VarChar(255)
+  myvetstore_auth_token                   String?
+  styles                                  Json?                  @db.Json
+  meta                                    Json?                  @db.Json
+  google_analytics_id                     String?                @db.VarChar(255)
+  facebook_analytics_id                   String?                @db.VarChar(255)
+  professional_title                      String                 @default("Professional") @db.VarChar(255)
+  is_global                               Boolean                @default(false)
+  created_at                              DateTime?              @db.Timestamp(6)
+  updated_at                              DateTime?              @db.Timestamp(6)
+  deleted_at                              DateTime?              @db.Timestamp(6)
+  addresses_addresses_tenant_idTotenants  addresses[]            @relation("addresses_tenant_idTotenants")
+  appointment_messages                    appointment_messages[]
+  appointments                            appointments[]
+  calls                                   calls[]
+  charges                                 charges[]
+  client_form_data                        client_form_data[]
+  clients                                 clients[]
+  clinics                                 clinics[]
+  consultation_forms                      consultation_forms[]
+  consultation_notes                      consultation_notes[]
+  consultations                           consultations[]
+  coupon_uses                             coupon_uses[]
+  coupons                                 coupons[]
+  fields                                  fields[]
+  financial_reports                       financial_reports[]
+  forms                                   forms[]
+  integrations                            integrations[]
+  live_subscriptions                      live_subscriptions[]
+  media                                   media[]
+  messages                                messages[]
+  page_blocks                             page_blocks[]
+  professionals                           professionals[]
+  roles                                   roles[]
+  service_categories                      service_categories[]
+  services                                services[]
+  subscriptions                           subscriptions[]
+  tenant_species                          tenant_species[]
+  addresses_tenants_address_idToaddresses addresses?             @relation("tenants_address_idToaddresses", fields: [address_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "tenants_address_id_foreign")
+  live_products                           live_products          @relation(fields: [product_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "tenants_product_id_foreign")
+  threads                                 threads[]
+  transfers                               transfers[]
+  users                                   users[]
+}
+
+model threads {
+  id              String        @id @db.Uuid
+  tenant_id       Int
+  consultation_id String        @db.Uuid
+  subject         String
+  created_at      DateTime?     @db.Timestamptz(6)
+  updated_at      DateTime?     @db.Timestamptz(6)
+  messages        messages[]
+  consultations   consultations @relation(fields: [consultation_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "threads_consultation_id_foreign")
+  tenants         tenants       @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "threads_tenant_id_foreign")
+
+  @@index([tenant_id], map: "threads_tenant_id_index")
+}
+
+model timezones {
+  id         BigInt    @id @default(autoincrement())
+  name       String    @db.VarChar(255)
+  display    String    @db.VarChar(255)
+  group      String    @db.VarChar(255)
+  offset     Int
+  created_at DateTime? @db.Timestamp(6)
+  updated_at DateTime? @db.Timestamp(6)
+}
+
+model transfers {
+  id                 String    @id @db.Uuid
+  tenant_id          Int
+  charge_id          String    @db.Uuid
+  stripe_transfer_id String    @db.VarChar(255)
+  amount             Int
+  is_reversed        Boolean   @default(false)
+  created_at         DateTime? @db.Timestamptz(6)
+  updated_at         DateTime? @db.Timestamptz(6)
+  deleted_at         DateTime? @db.Timestamptz(6)
+  payable_id         String    @db.Uuid
+  payable_type       String    @db.VarChar(255)
+  charge_percent     Int
+  charges            charges   @relation(fields: [charge_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "transfers_charge_id_foreign")
+  tenants            tenants   @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "transfers_tenant_id_foreign")
+
+  @@index([tenant_id], map: "transfers_tenant_id_index")
+}
+
+model user_has_permissions {
+  permission_id BigInt
+  model_type    String      @db.VarChar(255)
+  model_id      String      @db.Char(36)
+  permissions   permissions @relation(fields: [permission_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "user_has_permissions_permission_id_foreign")
+
+  @@id([permission_id, model_id, model_type])
+  @@index([model_id, model_type], map: "model_has_permissions_model_id_model_type_index")
+}
+
+model user_has_roles {
+  role_id    BigInt
+  model_type String @db.VarChar(255)
+  model_id   String @db.Char(36)
+  roles      roles  @relation(fields: [role_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "user_has_roles_role_id_foreign")
+
+  @@id([role_id, model_id, model_type])
+  @@index([model_id, model_type], map: "model_has_roles_model_id_model_type_index")
+}
+
+model users {
+  id                       String              @id @db.Uuid
+  tenant_id                Int
+  name                     String?             @db.VarChar(255)
+  first_name               String?             @default("") @db.VarChar(255)
+  last_name                String?             @db.VarChar(255)
+  email                    String              @db.VarChar(255)
+  password                 String              @db.VarChar(255)
+  confirmation_token       String?             @db.VarChar(255)
+  confirmed_at             DateTime?           @db.Timestamp(6)
+  timezone                 String              @default("America/Toronto") @db.VarChar(255)
+  has_sms_notifications    Boolean             @default(false)
+  mute_notifications_until DateTime?           @db.Timestamp(6)
+  remember_token           String?             @db.VarChar(100)
+  last_login               DateTime?           @db.Timestamp(6)
+  features                 Int                 @default(0)
+  created_at               DateTime?           @db.Timestamp(6)
+  updated_at               DateTime?           @db.Timestamp(6)
+  deleted_at               DateTime?           @db.Timestamp(6)
+  is_professional          Boolean             @default(false)
+  is_admin                 Boolean             @default(false)
+  is_owner                 Boolean             @default(false)
+  consultations            consultations[]
+  financial_reports        financial_reports[]
+  messages                 messages[]
+  professionals            professionals[]
+  tenants                  tenants             @relation(fields: [tenant_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "users_tenant_id_foreign")
+
+  @@unique([tenant_id, email, deleted_at], map: "users_tenant_id_email_deleted_at_unique")
+  @@index([tenant_id], map: "users_tenant_id_index")
+}
